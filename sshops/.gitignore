@@ -1,0 +1,55 @@
+# ===== SSHops .gitignore =====
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# 项目环境文件
+.env
+.env.local
+.env.*.local
+
+# 存储和运行时数据
+storage/recordings/
+*.cast
+*.tar.gz
+
+# 测试产物
+.pytest_cache/
+tests/.pytest_cache/
+
+# 构建
+dist/
+build/
+*.whl
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# 密钥
+*.key
+*.pem
+*.crt
+known_hosts

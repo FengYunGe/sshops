@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Lint / Type-check / Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sshops
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Lint (ruff check)
+        run: make lint
+
+      - name: Format check (ruff format --check)
+        run: make format-check
+
+      - name: Type check (mypy --strict)
+        run: make typecheck
+
+      - name: Test (pytest)
+        run: make test
+        # 集成测试在无 POSTGRES_DSN 时自动跳过（8 skipped 属预期）

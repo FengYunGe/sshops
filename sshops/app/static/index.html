@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#0b0f16" />
+  <title>SSHops · 远程运维平台</title>
+  <!-- 同步加载：在首次绘制前恢复主题偏好，避免深色页面闪白（CSP 仅允许同源外部脚本） -->
+  <script src="/static/js/theme-boot.js"></script>
+  <link rel="stylesheet" href="/static/js/vendor/xterm.css" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <div id="net-banner" class="net-banner" role="status" aria-live="assertive" hidden></div>
+  <noscript>
+    <div class="warn-banner" style="margin:16px">SSHops 需要启用 JavaScript 才能使用，请在浏览器设置中开启后刷新页面。</div>
+  </noscript>
+  <div id="app" class="boot">
+    <div class="boot-inner">
+      <div class="logo-mark">S</div>
+      <p>SSHops 正在加载…</p>
+    </div>
+  </div>
+  <div id="toast-root" class="toast-root" role="status" aria-live="polite" aria-atomic="false"></div>
+  <div id="modal-root"></div>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

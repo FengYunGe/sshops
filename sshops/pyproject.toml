@@ -1,0 +1,116 @@
+[project]
+name = "sshops"
+version = "0.1.0"
+description = "商业级 Web 远程运维平台 - 通过 SSH/Telnet 协议管理目标设备"
+requires-python = ">=3.12,<3.13"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "SSHops Team" }]
+
+# ========== 运行时直接依赖（严格 10 个，uv 2026-12-04 锁定版本）==========
+dependencies = [
+    "fastapi==0.165.1",          # 1
+    "uvicorn[standard]==0.55.0",           # 2
+    "asyncpg==0.32.0",           # 3
+    "asyncssh==2.24.2",          # 4
+    "telnetlib3==5.0.3",         # 5
+    "APScheduler==3.11.3",       # 6 - 3.x 稳定版，禁止 4.x
+    "cryptography==51.0.1",      # 7
+    "argon2-cffi==25.1.0",       # 8
+    "PyJWT==2.15.1",             # 9
+    "pydantic[email]==2.14.4",   # 10 - 数据校验（FastAPI 依赖范围内；[email] 引入 email-validator）
+]
+
+[project.scripts]
+create-admin = "scripts.create_admin:main"
+
+[project.urls]
+Homepage = "https://github.com/FengYunGe/sshops"
+
+# ========== uv dependency-groups ==========
+[dependency-groups]
+dev = [
+    "alembic==1.20.1",
+    "SQLAlchemy[asyncio]==2.1.9",  # 迁移通过 asyncpg 异步方言执行，需 greenlet
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "httpx==0.29.0",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "pip-audit==2.10.1",
+    "pytest-cov==7.1.0",
+]
+
+# ========== ruff ==========
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "TCH", "PTH"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401", "F403"]
+"app/main.py" = ["F401"]
+# B008: FastAPI 的 Depends() 就是要写在参数默认值里，flake8-bugbear 误报
+# TC001: FastAPI 路由必须运行时 import schemas（不是纯类型提示），ruff 误报
+"app/api/deps.py" = ["B008"]
+"app/api/routes/*.py" = ["B008", "TC001"]
+# alembic 迁移里用 SQLAlchemy 是 Alembic 自身需要（ADR-002 已说明）
+"migrations/**/*.py" = ["F401", "I001"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+# ========== mypy strict ==========
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = false
+disallow_untyped_calls = false
+warn_redundant_casts = true
+warn_unused_ignores = true
+disallow_untyped_decorators = true
+ignore_missing_imports = false
+show_error_codes = true
+show_column_numbers = true
+
+[[tool.mypy.overrides]]
+module = ["asyncssh.*", "telnetlib3.*", "apscheduler.*", "argon2.*", "jwt.*", "cryptography.*", "asyncpg.*"]
+ignore_missing_imports = true
+
+# asyncpg 的 fetch/fetchrow/fetchval 返回 Any（Record 是动态字典），
+# repositories 里的 no-any-return 和 type-arg 来自这个库限制，跳过
+[[tool.mypy.overrides]]
+module = ["app.repositories.*"]
+disable_error_code = ["no-any-return", "type-arg"]
+
+# FastAPI 路由函数签名有 Depends 复杂类型，不强制 no-untyped-defs
+# api 层内部 import 路径 mypy 有时解析异常，放宽 import-not-found
+[[tool.mypy.overrides]]
+module = ["app.api.routes.*"]
+disable_error_code = ["no-untyped-def", "import-not-found", "attr-defined"]
+
+# Connectors 层直接调用 asyncssh/telnetlib3，这两个库本身类型桩不完善
+# 且 SSH/Telnet 协议对象（SSHServerProcess / SSHClientConnection）返回 Any
+[[tool.mypy.overrides]]
+module = ["app.connectors.*"]
+disable_error_code = ["no-any-return", "type-arg", "attr-defined", "call-arg", "valid-type", "unused-ignore", "union-attr", "arg-type"]
+
+# ========== pytest ==========
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "integration: 需要真实 PostgreSQL 连接",
+    "ssh: 使用本地 AsyncSSH 测试服务器",
+    "slow: 较慢的测试",
+]

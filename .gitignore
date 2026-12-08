@@ -1,0 +1,65 @@
+# ===== SSHops — 根级 .gitignore =====
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+*.whl
+
+# --- 虚拟环境 ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- 测试 / 类型 / Lint 缓存 ---
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --- 环境变量与密钥（绝不提交） ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+id_rsa*
+known_hosts
+known_hosts*
+
+# --- 运行时数据与日志 ---
+logs/
+*.log
+storage/
+!storage/.gitkeep
+storage/recordings/
+*.cast
+
+# --- 临时打包产物 ---
+*.tar.gz
+*.zip
+
+# --- 编辑器 / IDE ---
+.idea/
+.vscode/
+.trae/
+.screenshots/
+*.swp
+*.swo
+*.sublime-workspace
+
+# --- 操作系统 ---
+.DS_Store
+Thumbs.db
+desktop.ini

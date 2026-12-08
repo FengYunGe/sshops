@@ -1,0 +1,128 @@
+# =============================================================================
+# SSHops Docker Compose
+# =============================================================================
+#
+# 开发/演示用法（单实例全功能）:
+#   docker compose up -d --build
+#   # 首次启动前执行迁移（一次性容器，含 Alembic）
+#   docker compose run --rm migrate
+#   # 创建管理员
+#   docker compose exec sshops-app \
+#     /app/.venv/bin/python scripts/create_admin.py \
+#     --username admin --password "StrongPass123" --email admin@example.com
+#
+# 生产建议：拆分 web 和 scheduler 为独立容器，APP_ROLE 分别设为 web/scheduler
+# 生产必须自行配置 TLS 反向代理（Nginx/Caddy），本 compose 不内置。
+# =============================================================================
+
+services:
+  # 一次性迁移容器：docker compose run --rm migrate
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrator
+    image: sshops-migrator:latest
+    command: ["/build/.venv/bin/alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      POSTGRES_DSN: postgresql://sshops:${POSTGRES_PASSWORD:-changeme-please}@postgres:5432/sshops
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sshops
+      POSTGRES_USER: sshops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme-please}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sshops -d sshops"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"   # 仅本地可访问，生产不应暴露公网
+
+  sshops-app:
+    image: sshops:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # 优雅停机：应用最多等待 25s 收尾在途批量任务，留出余量避免被 SIGKILL
+    stop_grace_period: 45s
+    init: true
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # ===== 必需 =====
+      MASTER_KEY: ${MASTER_KEY:?MASTER_KEY is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      POSTGRES_DSN: postgresql://sshops:${POSTGRES_PASSWORD:-changeme-please}@postgres:5432/sshops
+      APP_ROLE: ${APP_ROLE:-all}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # ===== 可选 =====
+      # SSH_KNOWN_HOSTS: /etc/sshops/known_hosts
+      TELNET_ALLOWED_GLOBALLY: ${TELNET_ALLOWED_GLOBALLY:-false}
+      TERMINAL_RECORDINGS_DIR: /app/storage/recordings
+      BULK_MAX_CONCURRENCY: ${BULK_MAX_CONCURRENCY:-20}
+      BULK_TARGET_PREVIEW_LIMIT: ${BULK_TARGET_PREVIEW_LIMIT:-500}
+      BULK_JOB_MAX_RUNTIME_SECONDS: ${BULK_JOB_MAX_RUNTIME_SECONDS:-3600}
+      SSH_COMMAND_TIMEOUT: ${SSH_COMMAND_TIMEOUT:-300}
+      SSH_CONNECT_TIMEOUT: ${SSH_CONNECT_TIMEOUT:-15}
+      SSH_IDLE_EVICTION: ${SSH_IDLE_EVICTION:-300}
+      SSH_POOL_MAX_CONNECTIONS: ${SSH_POOL_MAX_CONNECTIONS:-256}
+      SSH_EXEC_OUTPUT_LIMIT_BYTES: ${SSH_EXEC_OUTPUT_LIMIT_BYTES:-10485760}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-30000}
+      HTTP_BODY_READ_TIMEOUT_SECONDS: ${HTTP_BODY_READ_TIMEOUT_SECONDS:-30}
+      TERMINAL_MAX_SESSIONS_PER_USER: ${TERMINAL_MAX_SESSIONS_PER_USER:-10}
+    volumes:
+      - ./storage/recordings:/app/storage/recordings
+      # 生产挂载：- /path/to/known_hosts:/etc/sshops/known_hosts:ro
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-8000}:8000"   # 仅本地可访问，TLS 由反向代理终止
+    command:
+      - python
+      - -m
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --workers
+      - "1"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/live')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ---------------------------------------------------------------------------
+  # 生产拆分示例：独立 scheduler 容器
+  # ---------------------------------------------------------------------------
+  # sshops-scheduler:
+  #   build: .
+  #   environment:
+  #     MASTER_KEY: ${MASTER_KEY:?required}
+  #     JWT_SECRET: ${JWT_SECRET:?required}
+  #     POSTGRES_DSN: postgresql://...@postgres:5432/sshops
+  #     APP_ROLE: scheduler
+  #   # 注意：必须且只能启动 1 个 scheduler 实例
+
+volumes:
+  postgres_data:
